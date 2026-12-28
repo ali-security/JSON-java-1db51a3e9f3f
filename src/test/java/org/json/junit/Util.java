@@ -117,4 +117,36 @@ public class Util {
             );
         }
     }
+
+    /**
+     * Runs the given body on a new thread with a large (8 MB) stack and
+     * returns whatever it threw. Tests that parse deeply nested documents
+     * use this so that they may be run with a small stack (for example
+     * -Xss512k) and still tell a parser nesting depth limit apart from a
+     * StackOverflowError caused only by the size of the test thread's stack.
+     * @param body the code to run
+     * @return the Throwable thrown by body, or null if it completed normally
+     */
+    public static Throwable throwableFromLargeStack(final Runnable body) {
+        final Throwable[] thrown = new Throwable[1];
+        Thread thread = new Thread(null, new Runnable() {
+            @Override
+            public void run() {
+                try {
+                    body.run();
+                } catch (Throwable t) {
+                    thrown[0] = t;
+                }
+            }
+        }, "large-stack-test", 8L * 1024 * 1024);
+        thread.start();
+        try {
+            thread.join();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IllegalStateException(
+                "Interrupted while waiting for the large stack test thread", e);
+        }
+        return thrown[0];
+    }
 }
